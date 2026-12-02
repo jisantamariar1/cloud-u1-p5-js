@@ -60,6 +60,42 @@ resource "aws_vpc_security_group_ingress_rule" "entrada_efs" {
   referenced_security_group_id = aws_security_group.mi-sg-efs-instancias-14.id
 }
 
-# Salida
-# No se requiere reglas de salida
-#Se borro la instancia
+# 3. Declaracion de las Instancias EC2 asociadas a su Security Group correcto
+resource "aws_instance" "mi_instancia_efs" {
+  ami                    = var.ami_id
+  instance_type          = var.tipo_instancia
+  key_name               = var.nombre_llave
+  count                  = var.cantidad_instancias
+
+  # Asignamos el SG de las instancias definido en la configuración anterior
+  vpc_security_group_ids = [aws_security_group.mi-sg-efs-instancias-14.id]
+
+  tags = {
+    Name = "Mi instancia EFS - ${count.index + 1}"
+  }
+}
+
+# 4. Sistema de archivos EFS
+resource "aws_efs_file_system" "mi_efs" {
+  creation_token = "mi-efs-14"
+  encrypted      = true
+
+  tags = {
+    Name = "mi-efs-14"
+  }
+}
+# Obtener subredes de la VPC para crear los Mount Targets del EFS fácilmente
+data "aws_subnets" "vpc_subnets" {
+  filter {
+    name   = "vpc-id"
+    values = ["vpc-086f0051e99707f6f"]
+  }
+}
+
+# 5. Mount Targets del EFS (uno por subred de la VPC)
+resource "aws_efs_mount_target" "mount_efs" {
+  count           = length(data.aws_subnets.vpc_subnets.ids)
+  file_system_id  = aws_efs_file_system.mi_efs.id
+  subnet_id       = data.aws_subnets.vpc_subnets.ids[count.index]
+  security_groups = [aws_security_group.mi-sg-efs-14.id]
+}
