@@ -8,7 +8,7 @@ provider "aws" {
 resource "aws_security_group" "mi-sg-rds" {
   name        = "mi-security-group-rds"
   description = "Security Group PostgreSQL"
-  vpc_id      = "vpc-086f0051e99707f6f"
+  vpc_id      = "vpc-008bc49335b5977db"
   tags = {
     Name = "SG-RDS"
   }
@@ -29,9 +29,12 @@ resource "aws_vpc_security_group_ingress_rule" "postgresql" {
 resource "aws_db_subnet_group" "mi-subnet-group" {
   name = "mi-subnet-group-rds"
   subnet_ids = [
-    "subnet-099a8be9337e3a4c6",
-    "subnet-02c3ba239e5f8f3fc",
-    "subnet-05d075f22b44c328c"
+    "subnet-040fb31ada88d9173", # us-east-1a
+    "subnet-090be6e0bcbb2f538", # us-east-1b
+    "subnet-0f80aaf20a031f3bc", # us-east-1c
+    "subnet-02d8e2d037a58ed94", # us-east-1d
+    "subnet-07d152f2e380b86f7", # us-east-1e
+    "subnet-0cfe6fc05a8fd9f64"  # us-east-1f
   ]
   tags = {
     Name = "Mi-Subnet-Group-RDS"
@@ -39,23 +42,31 @@ resource "aws_db_subnet_group" "mi-subnet-group" {
 }
 
 # ==========================================
-# RDS POSTGRESQL INSTANCE
+# RDS MULTI-AZ CLUSTER
 # ==========================================
-resource "aws_db_instance" "mi-rds" {
-  identifier     = "mi-db-postgresql"
-  engine         = "postgres"
-  engine_version = "16"
-  instance_class = "db.t3.micro"
+resource "aws_rds_cluster" "mi-cluster" {
+  cluster_identifier        = "mi-cluster-postgresql"
+  engine                    = "postgres"
+  engine_version            = "16"
+  db_cluster_instance_class = "db.c6gd.medium"
 
   # Almacenamiento
-  allocated_storage = 20
-  storage_type      = "gp3"
+  allocated_storage = 100
+  storage_type      = "io1"
+  iops              = 1000
 
   # Base de datos
-  db_name  = "midatabase"
-  username = "postgres"
-  password = "MiClave123456"
-  port     = 5432
+  database_name   = "midatabase"
+  master_username = "postgres"
+  master_password = "MiClave123456"
+  port            = 5432
+
+  # Zonas de disponibilidad
+  availability_zones = [
+    "us-east-1a",
+    "us-east-1b",
+    "us-east-1c"
+  ]
 
   # Configuracion de red
   db_subnet_group_name = aws_db_subnet_group.mi-subnet-group.name
@@ -73,6 +84,6 @@ resource "aws_db_instance" "mi-rds" {
   deletion_protection = false
 
   tags = {
-    Name = "Mi-DB-PostgreSQL"
+    Name = "Mi-Cluster-PostgreSQL"
   }
 }
